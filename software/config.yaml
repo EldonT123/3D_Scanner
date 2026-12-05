@@ -1,0 +1,44 @@
+# Scanner settings. Anything left out falls back to the defaults in scanner/config.py.
+# Lengths in mm, angles in degrees.
+
+servo:
+  port: COM8              # run `lerobot-find-port` (or check Device Manager) and put the adapter's port here
+  baud: 1000000
+  table_id: 3             # turns the plate (leader-arm servo; set 2026-11-29 by unplugging one)
+  tilt_id: 2              # tilts the arm
+  table_ratio: 7.0        # 140-tooth ring / 20-tooth pinion
+  table_direction: 1      # checked 2026-11-29: +table turns the horn clockwise from above (plate anticlockwise)
+  table_speed: 1195      # servo ticks/s = 15 deg/s at the plate (smooth on the real table, tested 2026-12-02)
+  tilt_center: 2069    # set 2026-11-29 in tilt-gui: arm level, camera on
+  tilt_direction: -1      # checked 2026-11-29 by hand: raising the camera lowers the tick count
+  tilt_speed: 230         # servo ticks/s, about 20 deg/s for moves between scan tilts
+  tilt_limits: [-12, 85]  # scan range; below about -15 the camera drops under the plate
+  tilt_range: [-70.0, 91.0]   # full swing measured by hand 2026-11-29 (rest on the wood .. past vertical); tilt-gui slider uses this
+
+aruco:
+  spacing_deg: -30.0      # tags were glued clockwise seen from above (tag 0 at 15 deg, 1 at -15, ...); found 2026-12-03 by pose fit, 1.0 px
+  flipped: [11]           # tags glued with the top edge facing inward (tag 11, found 2026-12-03 from the second scan)
+
+camera:
+  depth_size: [848, 480]
+  color_size: [1280, 720]  # depth is aligned to the colour image, so poses and tags share one camera
+  disparity_shift: 40      # depth range 138-532 mm instead of 171 mm and up, so a mug handle swinging toward the camera
+                           # is still measured (2026-12-03). 60 would reach 116 mm but stop at 354 mm: too short at 10 deg
+  fps: 30
+  frames_per_stop: 3       # median of this many depth frames at each stop
+  settle_s: 0.4            # wait after a move before grabbing
+
+geometry:                  # from the CAD; calibration replaces the nominal camera pose
+  pivot_above_rim: 70.0    # tower hole set: 40, 70 or 100
+  cam_dist: 240.0          # pivot to the D436's depth origin. Estimated 2026-12-02 (vase at 197 mm + ~40 mm radius); calibration replaces it
+
+scan:
+  tilts: [10, 35, 60]
+  steps: 36                # stops per turn
+
+recon:
+  voxel: 1.0
+  trunc: 4.0
+  plate_radius: 86.0       # keep only points above the plate and inside this radius
+  min_z: 1.0               # above the rim top (the plate is 0.8 below it)
+  max_depth: 600.0

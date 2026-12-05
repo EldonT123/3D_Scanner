@@ -1,0 +1,743 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Turntable scanner model</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Barlow:wght@400;500;600&family=Barlow+Condensed:wght@500;600&display=swap" rel="stylesheet">
+<style>
+/* VOICE: a shop drawing come to life; exact, calm, hands-on.
+   IDEA: the assembly on the drawing sheet, with the parts table beside it; every row is a print file.
+   PICTURE: the live 3D assembly; pick a part and the rest fades, pull it apart with the explode slider.
+   COLOUR and TYPE: white sheet, near-black ink, ultramarine for moving parts, amber for the picked part; Barlow + Barlow Condensed.
+   LAYOUT: parts list | model | part card on wide screens; model first, then list and card on narrow ones. */
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#0d0f14);--ink:light-dark(#16191e,#e4e7ec);--mute:light-dark(#5f6670,#9aa1ab);--rule:light-dark(#d9dde2,#2a2f38);--acc:light-dark(#1d2bd8,#8794ff);--pick:light-dark(#b86e00,#f2a516);--panel:light-dark(#f2f4f6,#161a21);--stage:light-dark(#eef0f3,#13161c)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Barlow,system-ui,sans-serif;overflow-x:clip}
+.band{padding:clamp(20px,3.5vw,44px) max(3vw,14px)}
+.wrap{max-width:1560px;margin:0 auto}
+h1{font:600 clamp(30px,4vw,44px)/1.05 Barlow,sans-serif;margin:0 0 10px;text-wrap:balance;max-width:26ch}
+h2{font:600 26px/1.15 Barlow,sans-serif;margin:0 0 10px}
+p{max-width:72ch;margin:0 0 12px}
+.lede{color:var(--mute);font-size:17px}
+code{font-size:14px;overflow-wrap:anywhere}
+.sheet{border:1.5px solid var(--ink);display:grid;grid-template-columns:270px minmax(0,1fr) 320px;grid-template-areas:"list stage card" "bar bar bar"}
+.list{grid-area:list;border-right:1.5px solid var(--ink);overflow-y:auto;height:min(76vh,760px);min-height:440px}
+.stage{grid-area:stage;position:relative;height:min(76vh,760px);min-height:440px;background:var(--stage)}
+.card{grid-area:card;border-left:1.5px solid var(--ink);overflow-y:auto;height:min(76vh,760px);min-height:440px;padding:16px 18px}
+.bar{grid-area:bar;display:flex;flex-wrap:wrap;gap:6px 20px;align-items:center;padding:10px 14px;border-top:1.5px solid var(--ink)}
+@media(max-width:1180px){.sheet{grid-template-columns:minmax(0,1fr) minmax(0,1fr);grid-template-areas:"stage stage" "bar bar" "list card"}.list{border-right:1.5px solid var(--ink);border-top:1.5px solid var(--ink);height:auto;max-height:560px;min-height:0}.card{border-left:0;border-top:1.5px solid var(--ink);height:auto;max-height:560px;min-height:0}.stage{height:min(64vh,600px);min-height:360px}}
+@media(max-width:700px){.sheet{grid-template-columns:minmax(0,1fr);grid-template-areas:"stage" "bar" "card" "list"}.list{border-right:0}.list,.card{max-height:none}}
+.stage canvas{position:absolute;inset:0;width:100%;height:100%;display:block;cursor:grab}
+.status{position:absolute;left:14px;top:12px;font:500 14px "Barlow Condensed",sans-serif;color:var(--mute)}
+.tip{position:absolute;pointer-events:none;background:var(--bg);border:1px solid var(--rule);padding:3px 8px;font:500 14px "Barlow Condensed",sans-serif;white-space:nowrap;display:none;z-index:2}
+.list h3{font:600 13px "Barlow Condensed",sans-serif;letter-spacing:.06em;text-transform:uppercase;color:var(--mute);margin:0;padding:12px 14px 4px;border-top:1px solid var(--rule)}
+.list h3:first-child{border-top:0}
+.row{display:flex;gap:8px;align-items:baseline;width:100%;text-align:left;background:none;border:0;border-left:3px solid transparent;color:var(--ink);font:500 14.5px/1.3 Barlow,sans-serif;padding:7px 12px 7px 11px;min-height:36px;cursor:pointer}
+.row:hover{background:var(--panel)}
+.row[aria-pressed=true]{border-left-color:var(--pick);background:var(--panel);font-weight:600}
+.row .f{flex:1;overflow-wrap:anywhere}
+.row .q{color:var(--mute);font:500 13px "Barlow Condensed",sans-serif;white-space:nowrap}
+.row.bought .f{color:var(--mute);font-style:italic}
+button:focus-visible,input:focus-visible,select:focus-visible{outline:3px solid var(--acc);outline-offset:-3px}
+.btn{font:600 15px Barlow,sans-serif;min-height:40px;padding:0 16px;border:1.5px solid var(--ink);background:var(--ink);color:var(--bg);cursor:pointer}
+.btn.ghost{background:transparent;color:var(--ink)}
+label{display:inline-flex;align-items:center;gap:8px;font-size:15px;min-height:40px;cursor:pointer}
+input[type=checkbox]{width:18px;height:18px;accent-color:var(--acc)}
+input[type=range]{width:130px;accent-color:var(--acc)}
+select{font:500 15px Barlow,sans-serif;min-height:36px;background:var(--bg);color:var(--ink);border:1.5px solid var(--ink);padding:0 6px}
+.val{font:600 16px "Barlow Condensed",sans-serif;min-width:3.5ch;white-space:nowrap}
+.card .kind{font:600 13px "Barlow Condensed",sans-serif;letter-spacing:.06em;text-transform:uppercase;color:var(--mute)}
+.card h3{font:600 24px/1.15 Barlow,sans-serif;margin:2px 0 6px}
+.card .file{display:block;font:600 15px/1.35 ui-monospace,Consolas,monospace;color:var(--pick);margin-bottom:6px;overflow-wrap:anywhere}
+.card .meta{font-size:14.5px;color:var(--mute);margin-bottom:10px}
+.card .when{display:inline-block;font:600 13px "Barlow Condensed",sans-serif;border:1.5px solid currentColor;padding:0 6px;margin-left:6px}
+.card h4{font:600 15px Barlow,sans-serif;margin:14px 0 3px}
+.card p{font-size:15px;margin:0 0 6px}
+.chips{display:flex;flex-wrap:wrap;gap:6px;margin-top:4px}
+.chip{font:500 13.5px ui-monospace,Consolas,monospace;border:1px solid var(--rule);background:var(--panel);color:var(--ink);padding:4px 8px;cursor:pointer;min-height:30px}
+.chip:hover{border-color:var(--ink)}
+.card .actions{display:flex;flex-wrap:wrap;gap:8px;margin-top:16px}
+.panel{background:var(--panel)}
+.cols{display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:22px 36px}
+.cols h3{font:600 18px Barlow,sans-serif;margin:0 0 4px}
+.cols p{font-size:15.5px}
+ul{padding-left:1.2em;margin:0}li{margin-bottom:6px}
+/* drilling guide */
+:root{--wood:light-dark(#f2e4cc,#3a3024);--c-cone:light-dark(#1d2bd8,#8794ff);--c-riser:light-dark(#c35f12,#f0954a);--c-tower:light-dark(#1f7a3e,#5fc77f);--c-post:light-dark(#7a3fb8,#c39af0)}
+.drill{display:grid;grid-template-columns:minmax(0,1.55fr) minmax(300px,1fr);gap:24px 36px;align-items:start;margin-top:14px}
+@media(max-width:1000px){.drill{grid-template-columns:minmax(0,1fr)}}
+.plan{border:1.5px solid var(--ink);background:var(--bg)}
+.plan svg{display:block;width:100%;height:auto}
+.plan text{font-family:"Barlow Condensed",sans-serif;fill:var(--ink)}
+.plan .wood{fill:var(--wood);stroke:var(--ink);stroke-width:1.2}
+.plan .ol{fill:none;stroke:var(--mute);stroke-width:.7}
+.plan .ol.d{stroke-dasharray:4 3}.plan .ol.f{stroke-dasharray:1.5 2.5;opacity:.8}
+.plan .cl{stroke:var(--mute);stroke-width:.5;stroke-dasharray:8 3 2 3}
+.plan .dim{stroke:var(--ink);stroke-width:.6;fill:none}
+.plan .note{fill:var(--mute);font-size:7.5px}
+.plan .h circle.ring{fill:var(--bg);stroke-width:1.4}
+.plan .h .badge{stroke:none}
+.plan .h text{font-size:7px;font-weight:600;fill:#fff;text-anchor:middle;dominant-baseline:central}
+.plan .h{cursor:pointer}
+.plan .h.on circle.ring{stroke-width:3}.plan .h.on .badge{r:7}
+.spec{border:1.5px solid var(--ink);padding:14px 16px;margin-bottom:18px;background:var(--bg)}
+.spec .big{font:600 30px/1.1 "Barlow Condensed",sans-serif;margin:2px 0 6px}
+.spec p{font-size:15px;margin:0 0 6px}
+.steps{padding-left:1.3em;margin:0}.steps li{font-size:15.5px;margin-bottom:9px}
+.seg{display:inline-flex;border:1.5px solid var(--ink)}
+.seg button{font:600 14px Barlow,sans-serif;min-height:34px;padding:0 12px;border:0;background:transparent;color:var(--ink);cursor:pointer}
+.seg button[aria-pressed=true]{background:var(--ink);color:var(--bg)}
+.holes{width:100%;border-collapse:collapse;font-size:15px;font-variant-numeric:tabular-nums;margin-top:10px;background:var(--bg)}
+.holes th{font:600 13px "Barlow Condensed",sans-serif;letter-spacing:.05em;text-transform:uppercase;color:var(--mute);text-align:left;padding:8px 10px;border-bottom:1.5px solid var(--ink);vertical-align:bottom}
+.holes td{padding:6px 10px;border-bottom:1px solid var(--rule);white-space:nowrap}
+.holes td.num{font-weight:600}
+.holes tr.on td{background:var(--panel)}
+.holes .sw{display:inline-block;width:10px;height:10px;border-radius:50%;margin-right:8px;vertical-align:baseline}
+.holes .pk{background:none;border:0;padding:0;color:var(--ink);font:inherit;text-decoration:underline;text-decoration-color:var(--rule);text-underline-offset:3px;cursor:pointer}
+.tablewrap{overflow-x:auto;border:1.5px solid var(--ink);margin-top:10px}
+.tablewrap .holes{margin-top:0}
+.checks{font-size:15px;margin:6px 0 0}
+/* wiring */
+:root{--w-d436:#c026d3;--w-bcam:#0d9488;--w-servo:#dc2626;--w-usb:#6d28d9;--w-pwr:#64748b}
+.wiring{display:grid;grid-template-columns:minmax(0,1.2fr) minmax(280px,1fr);gap:22px 36px;align-items:start;margin-top:14px}
+@media(max-width:1000px){.wiring{grid-template-columns:minmax(0,1fr)}}
+.diag{border:1.5px solid var(--ink);background:var(--bg)}
+.diag svg{display:block;width:100%;height:auto}
+.diag text{font-family:"Barlow Condensed",sans-serif;fill:var(--ink)}
+.diag .bx{fill:var(--panel);stroke:var(--ink);stroke-width:1.3}
+.diag .ln{fill:none;stroke-width:3.2;stroke-linejoin:round}
+.diag .t1{font-size:15px;font-weight:600}.diag .t2{font-size:12.5px;fill:var(--mute)}.diag .lb{font-size:12.5px;font-weight:600}
+.holes .wsw{display:inline-block;width:18px;height:5px;margin-right:8px;vertical-align:middle;border-radius:2px}
+.holes td.wrap{white-space:normal;min-width:16ch}
+</style>
+<script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/"}}</script>
+</head>
+<body>
+<section class="band" style="padding-bottom:0"><div class="wrap">
+  <h1>The turntable scanner, part by part</h1>
+  <p class="lede">Every name in the list is a file in <code>cad\stl\</code>, the same names you see in Bambu Studio. Pick one to see where it goes and what it bolts to; the rest of the model fades. Drag to orbit, right-drag to pan, scroll to zoom. Grey and blue parts are printed (blue ones move); dark parts and names in <i>italics</i> are things you buy or already own. Coloured tubes are the cables: see <a href="#wiring">Wiring</a> below.</p>
+</div></section>
+
+<section class="band" style="padding-top:12px"><div class="wrap">
+<div class="sheet">
+  <nav class="list" id="list" aria-label="Parts"></nav>
+  <div class="stage" id="stage"><div class="status" id="status">Loading parts…</div><div class="tip" id="tip"></div></div>
+  <aside class="card" id="card" aria-live="polite"></aside>
+  <div class="bar">
+    <label>Explode <input id="ex" type="range" min="0" max="100" value="0"><span class="val" id="exv">0%</span></label>
+    <label>Arm tilt <input id="arm" type="range" min="0" max="80" value="25"><span class="val" id="armv">25°</span></label>
+    <button id="play" class="btn ghost" type="button">Play</button>
+    <label><input type="checkbox" id="fade" checked> Fade others</label>
+    <label><input type="checkbox" id="iso"> Hide others</label>
+    <label><input type="checkbox" id="cut"> Cut away cone</label>
+    <label><input type="checkbox" id="obj" checked> Sample object</label>
+    <label><input type="checkbox" id="cab" checked> Cables</label>
+    <label>Topper <select id="top"><option value="">none</option><option value="topper_calibration_puck">calibration puck</option><option value="topper_v_cradle">V cradle</option><option value="topper_pin_bed">pin bed</option></select></label>
+    <button id="reset" class="btn ghost" type="button">Reset view</button>
+  </div>
+</div>
+</div></section>
+
+<section class="band" id="wiring" style="padding-top:8px"><div class="wrap">
+  <h2>Wiring</h2>
+  <p>Six cables. The laptop takes three USB leads: one for each camera and one for the servo bus adapter. The adapter also takes the 5 V supply and both servo leads. Every cable leaves the board at the back edge, behind the tower. Click a cable's name to see its route in the model. Toggle <b>Cables</b> under the model to hide them.</p>
+  <div class="wiring">
+    <div class="diag" aria-label="Connection diagram">
+<svg viewBox="0 0 880 320" role="img" aria-label="Laptop to D436, bottom camera and servo bus adapter; adapter to 5 V supply, table servo and tilt servo">
+<path class="ln" style="stroke:var(--w-d436)" d="M170 126H232V48H330"/>
+<path class="ln" style="stroke:var(--w-bcam)" d="M170 150H262V122H330"/>
+<path class="ln" style="stroke:var(--w-usb)" d="M170 174H232V206H330"/>
+<path class="ln" style="stroke:var(--w-pwr)" d="M425 270V238"/>
+<path class="ln" style="stroke:var(--w-servo)" d="M520 206H590V162H650M590 206V248H650"/>
+<text class="lb" x="242" y="40">USB 3 · blue port</text>
+<text class="lb" x="272" y="114">USB 2</text>
+<text class="lb" x="242" y="198">USB · COM8</text>
+<text class="lb" x="434" y="258">5 V 4 A · never 12 V</text>
+<text class="lb" x="530" y="198">3-pin leads</text>
+<rect class="bx" x="20" y="110" width="150" height="80"/><text class="t1" x="34" y="140">Laptop</text><text class="t2" x="34" y="160">3 USB ports</text><text class="t2" x="34" y="177">D436 needs USB 3</text>
+<rect class="bx" x="330" y="22" width="190" height="52"/><text class="t1" x="344" y="45">RealSense D436</text><text class="t2" x="344" y="63">on the swing arm</text>
+<rect class="bx" x="330" y="96" width="190" height="52"/><text class="t1" x="344" y="119">Bottom camera</text><text class="t2" x="344" y="137">inside the cone</text>
+<rect class="bx" x="330" y="178" width="190" height="60"/><text class="t1" x="344" y="202">Servo bus adapter</text><text class="t2" x="344" y="221">CH343 · on the board</text>
+<rect class="bx" x="330" y="270" width="190" height="42"/><text class="t1" x="344" y="296">5 V 4 A supply</text>
+<rect class="bx" x="650" y="138" width="210" height="48"/><text class="t1" x="664" y="160">Table servo · ID 3</text><text class="t2" x="664" y="177">velocity mode</text>
+<rect class="bx" x="650" y="224" width="210" height="48"/><text class="t1" x="664" y="246">Tilt servo · ID 2</text><text class="t2" x="664" y="263">position mode</text>
+</svg>
+    </div>
+    <div class="spec" style="margin:0">
+      <div class="kind" style="font:600 13px 'Barlow Condensed',sans-serif;letter-spacing:.06em;text-transform:uppercase;color:var(--mute)">Before you fix anything down</div>
+      <p><b>Thread first, then assemble.</b> Two cables pass through holes their plugs won't fit. Thread the bottom camera's lead into the cone small end first, before the post goes in. Feed the tilt servo's lead through the cradle and the tower window before you bolt the cradle on.</p>
+      <p><b>Leave the arm a loop.</b> The D436 lead crosses from the arm to the tower right at the pivot, where it moves least. Tie it down on both sides of the pivot. Then sweep the arm by hand from bottom to top before tightening anything: the loop must never pull tight or catch on the servo.</p>
+      <p><b>Power last.</b> Plug in USB and both servo leads, then the 5 V supply. Unplug the supply before you move a servo lead.</p>
+    </div>
+  </div>
+  <div class="tablewrap"><table class="holes" id="cables"></table></div>
+  <p class="checks">Lengths are measured along the drawn route. Add about 10 cm to each for slack and plugs, plus whatever it takes to reach your laptop from the back edge. The D436 route assumes its USB-C socket is on the end facing the front of the board. If it's on the other end, the lead is about 10 cm shorter.</p>
+</div></section>
+
+<script>
+// Cables: routes in mm, world frame (turntable centre 0,0; board top z = 0; tower +y; depth camera +x).
+// "arm" points are in the swing arm's own frame (pivot at the origin, arm level); "fixed" points are world.
+// A cable with both has a loop at the pivot that the viewer redraws as the arm tilts.
+window.CABLES=[
+ {key:"cable_d436",name:"D436 USB-C lead",color:"#c026d3",r:2.4,from:"D436 USB-C socket",to:"Laptop USB 3 port",offboard:1,
+  plugs:"USB-C (camera) to USB-A or USB-C. A short, good USB 3 cable (1–2 m).",
+  route:"Round the end of the camera onto the back of the crossbar, through the cable-tie slot, along the top of the arm to the hub. Then a loose loop over the tilt servo to the tower, down the tower's camera-side face, along the board and off the back edge.",
+  fix:"A cable tie through the crossbar slot, then a tie every 5 cm or so along the arm. Leave the loop at the pivot slack, and tie the cable to the tower just below the loop. On a USB 2 port or a long passive cable the D436 drops to low resolution.",
+  touches:["x_d436","arm_outer","arm_inner","tower_upper","tower_lower"],
+  arm:[[267,-46,0],[279,-55,0],[293,-44,0],[293,62,0],[293,122,6],[283,131,17],[200,131,17],[100,131,17],[45,131,24],[18,131,27]],
+  fixed:[[30,186,302],[31,198,290],[31,201,200],[31,201,30],[40,206,9],[52,214,2],[58,262,2]]},
+ {key:"cable_bottom_cam",name:"Bottom camera USB lead",color:"#0d9488",r:2.0,from:"Camera's 5-pin socket",to:"Laptop USB port",offboard:1,
+  plugs:"The supplied 3 m lead: small 5-pin plug (camera) to USB-A. USB 2 is enough.",
+  route:"From the connector on the back of the camera board, straight down through the notch in the post's plate and across the cone floor. Out the cable hole in the cone's base (camera side), then along the board and off the back edge.",
+  fix:"Thread the small plug in through the cone's cable hole from outside before you screw the post in: the USB plug won't fit through. Tape or clip it to the board outside the cone.",
+  touches:["x_bottom_camera","bottom_cam_post","cone_housing"],
+  fixed:[[15,0,18.6],[21,0,17],[22,0,11],[27,0,6],[45,0,7],[62,0,4],[78,10,2],[82,60,2],[82,150,2],[76,240,2],[70,262,2]]},
+ {key:"cable_table_servo",name:"Table servo lead",color:"#dc2626",r:1.7,from:"Table servo (ID 3)",to:"Servo bus adapter",
+  plugs:"3-pin servo lead, the same type as on the AlohaMini arms, about 30–40 cm.",
+  route:"Down inside the riser from the servo and out the riser's back window. Then along the board, between the riser and the backdrop post, to the adapter.",
+  fix:"Plug it into the servo before you drop the servo into its seat. Hold it to the board with a cable clip or tape. Leave slack at the riser so you can still slide it to set the gear mesh.",
+  touches:["x_table_servo","table_servo_seat","table_servo_riser","x_bus_adapter"],
+  fixed:[[-120,-12,131],[-120,-12,110],[-120,-12,60],[-120,8,42],[-120,16,40],[-118,26,20],[-112,40,3],[-105,120,2],[-100,175,3],[-95,188,6]]},
+ {key:"cable_tilt_servo",name:"Tilt servo lead",color:"#dc2626",r:1.7,from:"Tilt servo (ID 2)",to:"Servo bus adapter",
+  plugs:"3-pin servo lead, about 30–40 cm.",
+  route:"Out of the back of the servo, through the cradle's cable hole and the window in the tower's front wall. Down inside the tower and through the shelf, out the slot at the bottom of the tower on the riser side, then across to the adapter.",
+  fix:"Feed it through the cradle and the tower window before you bolt the cradle on. If tower_lower is already printed without the slot, drill a 10 mm hole there.",
+  touches:["x_tilt_servo","tilt_servo_cradle","tower_upper","tower_lower","x_bus_adapter"],
+  fixed:[[0,181,222],[0,190,221],[0,200,205],[0,201,120],[0,201,30],[-12,201,14],[-30,201,13],[-46,203,8],[-60,204,6],[-68,204,6]]},
+ {key:"cable_adapter_usb",name:"Adapter USB lead",color:"#6d28d9",r:2.0,from:"Servo bus adapter",to:"Laptop USB port",offboard:1,
+  plugs:"The adapter's own USB lead. The laptop sees it as a CH343 serial port (COM8 on this laptop).",
+  route:"From the adapter straight off the back edge.",fix:"Tape or clip it at the edge so a tug can't pull the adapter off the board.",
+  touches:["x_bus_adapter"],fixed:[[-80,223,6],[-80,236,2],[-82,262,2]]},
+ {key:"cable_power",name:"5 V power lead",color:"#64748b",r:1.9,from:"5 V 4 A supply",to:"Servo bus adapter power input",offboard:1,
+  plugs:"The supply's plug into the adapter's power input. 5 V only: the 12 V supplies some kits use would overheat these 7.4 V servos.",
+  route:"From the adapter straight off the back edge to the supply.",fix:"Plug it in last and unplug it first.",
+  touches:["x_bus_adapter"],fixed:[[-100,223,6],[-100,236,2],[-102,262,2]]}
+];
+window.ADAPTER={key:"x_bus_adapter",box:[-112,-68,187,223,0,12]};
+</script>
+
+<section class="band" id="drill" style="padding-top:8px"><div class="wrap">
+  <h2>Drill the base board</h2>
+  <p>Fifteen pilot holes, all the same size, hold every part down. None of them depends on the acrylic disc, so the whole board can be drilled today. The drawing is to scale and looks down on the board from above, with you standing at the front edge. Hover a hole or a table row to match them up; click a part name to see it in the model.</p>
+  <div class="drill">
+    <div class="plan" id="plan" aria-label="Top view of the base board with the 15 holes numbered"><p style="padding:14px">Loading the drilling plan…</p></div>
+    <div>
+      <div class="spec">
+        <div class="kind" style="font:600 13px 'Barlow Condensed',sans-serif;letter-spacing:.06em;text-transform:uppercase;color:var(--mute)">Every hole</div>
+        <div class="big">5/64" (2 mm) bit · 1/2" (13 mm) deep</div>
+        <p>Pilot holes only: nothing goes through the board. The screw has to cut its own thread in the wood, so the pilot is smaller than the screw.</p>
+        <p><b>Screws:</b> 15 × #4 × 5/8" pan-head wood screws. The printed parts' holes are 3.4 mm, so the screws pass through freely and only bite in the wood. In very soft pine use 1/16". A hole drilled too big (9/64" or 1/8") won't grip: glue in a toothpick or two, snap them off flush, let it dry and drill again at 5/64", or bolt straight through with an M3 bolt, washer and nut underneath.</p>
+        <p><b>Board thickness:</b> 5/8" screws suit a board 5/8" or thicker. On a thinner board use 1/2" screws so the tips don't come out underneath.</p>
+      </div>
+      <ol class="steps">
+        <li><b>Mark the front</b>: the edge you'll stand at, away from the tower. Lay the board with its long side (16 13/16") running left to right.</li>
+        <li><b>Mark the turntable centre</b> <span id="ctr"></span> from the front-left corner. With a square, draw one line through it parallel to the front edge and one parallel to the left edge.</li>
+        <li><b>Measure every hole from those two centre lines</b> (the "from centre" columns), not from the corner, so small errors don't add up. Press a nail or awl into each mark so the bit doesn't wander.</li>
+        <li><b>Check the spacings</b> before drilling (list below the table). If they're right, the parts will drop straight onto their holes.</li>
+        <li><b>Drill straight down</b>, with tape wrapped round the bit 1/2" from the tip as a depth flag.</li>
+        <li><b>Screw on</b> the tower and backdrop posts whenever you like. Drive the cone's 3 screws from inside it, before the rim goes on. Leave the riser's 4 screws loose until the gears mesh: its slots let it slide 4 mm either way.</li>
+      </ol>
+    </div>
+  </div>
+  <div style="display:flex;flex-wrap:wrap;gap:10px 18px;align-items:center;margin-top:22px">
+    <h3 style="font:600 18px Barlow,sans-serif;margin:0">Hole positions</h3>
+    <div class="seg" role="group" aria-label="Units"><button type="button" data-u="mm" aria-pressed="true">mm</button><button type="button" data-u="in" aria-pressed="false">inches</button></div>
+  </div>
+  <div class="tablewrap"><table class="holes" id="holes"></table></div>
+  <p class="checks" id="checks"></p>
+</div></section>
+
+<section class="band panel"><div class="wrap">
+  <h2>Before you print</h2>
+  <div class="cols">
+    <div><h3>Test prints first</h3><p>The coupons in <code>cad\stl\test_prints\</code> check the risky fits in a few grams each: <code>test3_servo_fit</code> (servo pocket and horn recess), <code>test2_gear_fixture</code> + <code>test2_gear_pinion</code> (gear mesh), and <code>test1_bb_track</code> (BBs rolling in the groove). Parts marked <b>after tests</b> depend on them.</p></div>
+    <div><h3>Screws and inserts</h3><ul><li>15 × #4 × 5/8" pan-head wood screws (or M3.5 × 16) to hold the cone, riser, tower and backdrop posts down on the wooden base board. See <a href="#drill">Drill the base board</a> below.</li><li>2 long M3 bolts (about M3 × 60) through the tower joint.</li><li>4 × M3 × 12 and 4 nuts for the tilt servo cradle: the nuts press into hex traps inside the tower's front wall, so the bolts tighten from the front with just a hex key.</li><li>The same small screws the AlohaMini arms use: 8 × M2 × 6 to fix the two servo bodies through their bottom-face holes, and 10 × M3 × 6 for the horns (2 centre screws, plus 4 each through the pinion and the arm hub).</li><li>7 M3 heat-set inserts (all Ø4.0 mm holes): 3 in the cone floor for the bottom camera post, 2 in the table servo riser's ears, 2 in the counterweight box.</li><li>Only 3 mm of thread is allowed into the D436: M3 × 12 at most through the 10 mm crossbar.</li></ul></div>
+    <div><h3>Other parts to have</h3><ul><li>24 × 6 mm BBs</li><li>A 7" × 1/8" acrylic disc</li><li>3 mm pins (filament works) if you print the rim in segments</li><li>Anything heavy for the counterweight box: nuts, washers, coins</li></ul></div>
+  </div>
+</div></section>
+
+<script type="module">
+{
+// ---------------------------------------------------------------- part data
+// key = print file name (or x_* for bought parts); meshes = assembly meshes that show it
+const P={
+ cone_housing:{sec:0,name:"Cone housing (3 pieces)",qty:1,size:"212 × 212 × 163 assembled; prints as cone_1_base 109 × 37, cone_2_middle 186 × 108, cone_3_top 212 × 33",when:"after tests",meshes:["cone_housing"],
+  goes:"The fixed body of the table. It sits in the middle of the base and never turns. The bottom camera lives inside it, looking up through the plate.",
+  fix:"Prints as 3 pieces, each right side up with supports OFF (use a brim on cone_2_middle: it stands on a thin ring). Each lower piece has a spigot that pushes into a socket in the piece above. 1) Press 3 M3 nuts into the hex traps under cone_1_base, then screw it down with 3 wood screws (#4 × 5/8\") into pilot holes 1–3 (easy now: the base is only 38 mm tall). 2) Bolt the bottom_cam_post onto the nuts with 3 × M3 × 8 and fit the camera. 3) Push cone_2_middle onto the base and cone_3_top onto the middle. A dry fit holds under the rim's weight; a few dots of superglue on each spigot make it permanent. The top piece carries the V-groove the BBs run in; there is a notch at the floor for cables.",
+  print:"Upright as exported, no supports. Matte black hides reflections. The biggest print (6–8 h): do test1_bb_track first.",
+  touches:["x_base_board","bottom_cam_post","bb_cage","x_balls","rim_ring_gear"]},
+ bb_cage:{sec:0,name:"BB cage",qty:1,size:"Ø202 × 2.4",when:"after tests",meshes:["bb_cage"],
+  goes:"A thin ring that lies on the cone's lip and keeps the 24 BBs evenly spaced. It turns at half the plate's speed.",
+  fix:"Nothing to fasten. Drop it on the lip, put a BB in each hole, lower the rim on top.",
+  print:"Flat. Slow first layer. Optional, but it stops the balls bunching up.",
+  touches:["cone_housing","x_balls","rim_ring_gear"]},
+ x_balls:{sec:0,bought:1,name:"6 mm BBs",qty:24,size:"Ø6",meshes:["x_balls"],
+  goes:"The bearing: they roll between the V-groove in the cone's lip and the matching groove under the rim.",
+  fix:"Loose, held in the bb_cage. The cage is sized for 6 mm BBs.",
+  touches:["bb_cage","cone_housing","rim_ring_gear"]},
+ rim_ring_gear:{sec:0,name:"Rim ring gear",qty:1,file:"rim_ring_gear.stl  or  3 × rim_ring_gear_segment.stl",size:"Ø213 × 12",when:"after tests",meshes:["rim_ring_gear"],
+  goes:"The turning part of the table. 140 teeth around the outside are driven by the pinion; the groove underneath rides on the BBs; the recess on top holds the acrylic plate.",
+  fix:"No screws: gravity holds it on the balls. The plate_shim and acrylic disc press into the 184 mm recess on top. 12 square pockets on top take 9 mm ArUco tags.",
+  print:"Flat, recess up. Needs a 215 mm bed; on smaller beds print the 3 segments and join them with 3 mm × 16 mm pins.",
+  touches:["x_balls","pinion_20t","plate_shim","x_plate_acrylic","x_aruco_tags"]},
+ plate_shim:{sec:0,name:"Plate shim ring",qty:1,file:"plate_shims\\plate_shim_for_<disc>mm_disc.stl",size:"Ø183.6 × 4",when:"wait for disc",meshes:["plate_shim"],
+  goes:"Fills the gap between your acrylic disc and the rim's oversized recess, so the disc sits centred and tight.",
+  fix:"Presses into the rim's recess; 12 crush ribs inside grip the disc. Measure the disc and pick the matching file (round up: printed holes come out about 0.2 mm small). Discs of 181–183.5 mm glue straight in with no shim.",
+  print:"Flat. Wait for the acrylic to arrive (due 1 Dec).",
+  touches:["rim_ring_gear","x_plate_acrylic"]},
+ x_plate_acrylic:{sec:0,bought:1,name:"Acrylic disc",qty:1,size:"7\" × 1/8\"",meshes:["x_plate_acrylic"],
+  goes:"The clear plate the object sits on. The bottom camera looks up through it.",
+  fix:"Inside the plate_shim, in the rim's recess.",touches:["plate_shim","rim_ring_gear"]},
+ x_aruco_tags:{sec:0,bought:1,name:"ArUco tags",qty:12,size:"9 mm squares",meshes:["x_aruco_tags"],
+  goes:"Printed paper markers in the rim's pockets. The cameras read them to know the table angle and home position.",
+  fix:"Glue into the 12 pockets on top of the rim.",touches:["rim_ring_gear"]},
+ pinion_20t:{sec:1,name:"Pinion",qty:1,size:"Ø33 × 12",when:"after tests",meshes:["pinion_20t"],
+  goes:"The small gear on the table servo. It turns 7 times for each turn of the plate.",
+  fix:"Fix the horn to the servo shaft with its M3 × 6 centre screw first. The pinion's underside has a recess for the horn: drop it on and fix it with 4 × M3 × 6 from the top into the horn's 4 holes (counterbored, same screws as the AlohaMini arms).",
+  print:"Horn recess up, 100% infill. Check the mesh with test2 first.",
+  touches:["x_table_servo","rim_ring_gear"]},
+ table_servo_seat:{sec:1,name:"Table servo seat",qty:1,size:"31 × 72 × 27",when:"after tests",meshes:["table_servo_seat"],
+  goes:"A short cup on top of the riser that holds the table servo shaft-up, so the pinion meets the rim's teeth.",
+  fix:"On the bench: drop the servo in and screw it down from underneath with 4 × M2 × 6 into the holes in its bottom face (counterbored, like the AlohaMini arms); the 2 zip-tie slots add grip. Then set the seat on the riser and bolt it down from above with 2 × M3 × 10 through its ears into the riser's heat-set inserts.",
+  print:"Floor on the bed, as exported. Check the pocket with test3_servo_fit first.",
+  touches:["x_table_servo","table_servo_riser","pinion_20t"]},
+ table_servo_riser:{sec:1,name:"Table servo riser",qty:1,size:"60 × 74 × 126",when:"now",meshes:["table_servo_riser"],
+  goes:"The hollow column left of the cone that lifts the servo seat up to the rim. The servo cable runs down inside it and out of the side window.",
+  fix:"2 × M3 heat-set inserts go in the tops of its ears (Ø4.0 holes) for the seat's bolts. The foot takes 4 wood screws (#4 × 5/8\") through its slots into pilot holes 4–7 in the base board. Leave them loose, slide the riser toward or away from the cone (±4 mm) to set the gear mesh, then tighten.",
+  print:"Upright, as exported. The ears have 45° gussets, so no supports.",
+  touches:["table_servo_seat","x_base_board"]},
+ x_table_servo:{sec:1,bought:1,name:"STS3215 servo (table)",qty:1,size:"45 × 25 × 35",meshes:["x_table_servo"],
+  goes:"Drives the turntable through the pinion, in velocity mode.",fix:"Screwed into the table_servo_seat.",touches:["table_servo_seat","pinion_20t"]},
+ bottom_cam_post:{sec:2,name:"Bottom camera post",qty:1,size:"52 × 52 × 19.5",when:"now",meshes:["bottom_cam_post"],
+  goes:"Stands on the floor inside the cone and holds a USB camera board facing up at the plate.",
+  fix:"3 × M3 × 8 through the flange into the heat-set inserts in the cone's floor, driven through the 3 access holes in the top plate. Then the camera board: 4 × M2 × 8 through its corner holes into the 6.5 mm standoffs, connector edge facing +x (toward the cone's cable exit). The plug and cable drop through the notch in the plate and out the cable hole in the cone's base. Thread the cable small end first: the USB plug won't fit through.",
+  print:"Upright. A good first test for heat-set inserts.",
+  touches:["cone_housing","x_bottom_camera"]},
+ x_bottom_camera:{sec:2,bought:1,name:"USB camera board (DECXIN-1M-2012V1)",qty:1,size:"38 × 38, lens 9.6 tall",meshes:["x_bottom_camera"],
+  goes:"Looks up through the acrylic at the underside of the object. 1280 × 720 (OV9732), 77° diagonal lens, about 141 mm below the plate.",fix:"4 × M2 × 8 into the bottom_cam_post's standoffs, connector edge toward +x.",touches:["bottom_cam_post"]},
+ tower_lower:{sec:3,name:"Tower, lower",qty:1,size:"90 × 70 × 190",when:"now",meshes:["tower_lower"],
+  goes:"A square tube standing behind the table that carries the tilt servo and arm.",
+  fix:"4 wood screws (#4 × 5/8\") through the foot into pilot holes 8–11 in the base board. The tower_upper slides into its top and 2 long M3 bolts (about M3 × 60) go across through both. The tilt servo's cable comes down inside the tube and out the slot at the bottom of the side facing the table servo (if yours is already printed, drill a 10 mm hole there).",
+  print:"Upright.",touches:["x_base_board","tower_upper"]},
+ tower_upper:{sec:3,name:"Tower, upper",qty:1,size:"56 × 30 × 140",when:"now",meshes:["tower_upper"],
+  goes:"The top of the tower. Its front face has three sets of 4 holes for pivot heights 40, 70 and 100 mm above the plate; pick the set that matches the middle of your object.",
+  fix:"Its spigot (a closed tube, tied to the walls by a 4 mm shelf) slides down into tower_lower: 2 long M3 cross bolts. The tilt_servo_cradle bolts to the front with 4 × M3 × 12 into nuts pressed into hex traps on the inside of the front wall. Each hole set has a cable window behind the cradle's cable hole: the servo plug goes through it and the lead runs down inside the tower, through the shelf, to tower_lower.",
+  print:"Upright, spigot down.",touches:["tower_lower","tilt_servo_cradle"]},
+ tilt_servo_cradle:{sec:3,name:"Tilt servo cradle",qty:1,size:"56 × 65 × 23",when:"after tests",meshes:["tilt_cradle"],
+  goes:"Holds the tilt servo on the front of the tower with its shaft pointing toward the turntable, right on the arm's pivot.",
+  fix:"First screw the servo in: 4 × M2 × 6 from the back of the plate into the M2 holes in the servo's bottom face (heads sit in counterbores). Feed the servo cable back through the cradle's cable hole and the window in the tower. Then bolt the cradle to one hole set on tower_upper with 4 × M3 × 12 into the nuts sitting in the tower's hex traps. The 2 zip-tie slots are optional extra grip.",
+  print:"Back plate on the bed.",touches:["tower_upper","x_tilt_servo"]},
+ x_tilt_servo:{sec:3,bought:1,name:"STS3215 servo (tilt)",qty:1,size:"45 × 25 × 35",meshes:["x_tilt_servo"],
+  goes:"Tilts the swing arm, in position mode.",fix:"Sits in the tilt_servo_cradle; its horn carries arm_inner.",touches:["tilt_servo_cradle","arm_inner"]},
+ arm_inner:{sec:4,name:"Swing arm, inner",qty:1,size:"241 × 44 × 32",when:"after tests",meshes:["arm_inner"],
+  goes:"The hub end of the arm. It mounts on the tilt servo's horn. Its short end is a lidded box (38 × 34 × 29 mm inside) for the counterweight, opening toward the turntable side.",
+  fix:"Fix the horn to the tilt servo with its M3 × 6 centre screw, then fit the round hub's back recess over it and fix it with 4 × M3 × 6 from the front (counterbored). Its beam sits in the channel on the back of arm_outer; 2 × M3 × 20 come through arm_outer's slot into 2 hex nuts trapped in this part's back face (135 and 165 mm from the pivot).",
+  print:"Flat, horn recess down, counterweight box opening up. Turn it diagonally on a 220 mm bed. Press 2 M3 heat-set inserts into the bosses at the ends of the box.",
+  touches:["x_tilt_servo","arm_outer","x_counterweight","counterweight_lid"]},
+ arm_outer:{sec:4,name:"Swing arm, outer",qty:1,size:"200 × 194 × 31",when:"now",meshes:["arm_outer"],
+  goes:"The L-shaped outer arm. The long slot sets how far the camera sits from the pivot (crossbar anywhere from 255 to 325 mm); the crossbar at the end holds the D436 facing the object.",
+  fix:"Its back has a channel that arm_inner's beam sits in, so the two arms stay in line and can't twist. 2 × M3 × 20, each with a washer under the head, go from the front through the slot into the 2 hex nuts trapped in arm_inner's back face. Loosen, slide to the camera distance you want, tighten: the clamp friction holds it. Re-tighten once after a day as the plastic settles. The D436 bolts to the crossbar with 2 × M3, 45 mm apart: no longer than M3 × 12, since only 3 mm may go into the camera. A slot near the end takes a cable tie for the USB lead.",
+  print:"Flat on its side, the L on the bed.",touches:["arm_inner","x_d436"]},
+ counterweight_lid:{sec:4,name:"Counterweight lid",qty:1,size:"44 × 40 × 2.5",when:"now",meshes:["counterweight_lid"],
+  goes:"Closes the counterweight box on the short end of arm_inner.",
+  fix:"2 × M3 × 8 into the heat-set inserts at the ends of the box. Unscrew it any time to add or take out weight.",
+  print:"Flat. Ten minutes.",touches:["arm_inner","x_counterweight"]},
+ x_d436:{sec:4,bought:1,name:"RealSense D436",qty:1,size:"90 × 25 × 25",meshes:["x_d436"],
+  goes:"The depth camera, looking in at the object from the side.",fix:"2 × M3 into its back, on arm_outer's crossbar.",touches:["arm_outer"]},
+ x_counterweight:{sec:4,bought:1,name:"Counterweight",qty:1,size:"anything up to 38 × 34 × 29",meshes:["x_counterweight"],
+  goes:"Balances the camera so the tilt servo works less.",fix:"Loose in arm_inner's box under the screw-on counterweight_lid: nuts, washers, coins, fishing weights. Pack it with foam or tape so it doesn't rattle.",touches:["arm_inner","counterweight_lid"]},
+ backdrop_post:{sec:5,name:"Backdrop post",qty:2,size:"50 × 43 × 175",when:"now",meshes:["backdrop_post_0","backdrop_post_1"],
+  goes:"Two posts on the far side of the table from the depth camera that hold the backdrop up.",
+  fix:"Each foot takes 2 wood screws (#4 × 5/8\") into the base board: holes 12–13 for one post, 14–15 for the other. The socket on top takes a peg on the panel.",
+  print:"Upright. Both posts are the same file: print it twice. Its foot is another small M3 test.",
+  touches:["backdrop_panel","x_base_board"]},
+ backdrop_panel:{sec:5,name:"Backdrop panel",qty:1,size:"40 × 210 × 215",when:"now",meshes:["backdrop_panel"],
+  goes:"A curved screen behind the object, opposite the depth camera, so the background is clean.",
+  fix:"No screws: 2 square pegs underneath drop into the tops of the posts.",
+  print:"Upside down, pegs up, matte black.",touches:["backdrop_post"]},
+ x_base_board:{sec:6,bought:1,name:"Base board (your wood)",qty:1,size:"427 × 388 × 20 mm (16 13/16\" × 15 5/16\")",meshes:["x_base_board"],
+  goes:"Everything stands on it: the cone in the middle-left, the table servo riser beside it, the tower at the back and the two backdrop posts on the left. The extra board on the right sits under the swing arm and camera, so the scanner can't tip that way.",
+  fix:"Nothing holds it; the parts screw into it. 15 pilot holes, all 2 mm (5/64\") and 13 mm deep, none through the board. See Drill the base board below the model.",
+  touches:["cone_housing","table_servo_riser","tower_lower","backdrop_post"]},
+ topper_calibration_puck:{sec:7,name:"Calibration puck",qty:1,size:"Ø170 × 3",when:"now",meshes:["topper_calibration_puck"],
+  goes:"Sits on the plate during calibration, carrying a printed 120 mm ChArUco board so the software can find the turntable's axis.",
+  fix:"Loose on the plate. Glue the ChArUco print into the square recess.",print:"Flat.",touches:["x_plate_acrylic"]},
+ topper_v_cradle:{sec:7,name:"V cradle",qty:1,size:"Ø120 × 29",when:"now",meshes:["topper_v_cradle"],
+  goes:"Holds bottles, pens and tools lying down while they're scanned.",fix:"Loose on the plate.",print:"Flat.",touches:["x_plate_acrylic"]},
+ topper_pin_bed:{sec:7,name:"Pin bed",qty:1,size:"Ø140 × 15",when:"now",meshes:["topper_pin_bed"],
+  goes:"A bed of thin pins for soft or round things that would roll or sag on the flat plate.",fix:"Loose on the plate.",print:"Flat. Print the pins slowly.",touches:["x_plate_acrylic"]},
+ x_object:{sec:7,bought:1,name:"Sample object",qty:1,size:"about mug size",meshes:["x_object"],
+  goes:"Stands in for whatever you scan, to show the camera's reach.",fix:"Sits on the plate or a topper.",touches:["x_plate_acrylic"]},
+};
+const SECS=["Turntable","Table drive","Bottom camera","Tower and tilt","Swing arm","Backdrop","Base","Toppers (swap onto the plate)","Wiring"];
+const CAB=window.CABLES||[];
+P.x_bus_adapter={sec:8,bought:1,name:"Servo bus adapter",qty:1,size:"about 45 × 35",meshes:["x_bus_adapter"],
+  goes:"On the board between the riser and the tower foot, where both servo leads, its USB lead and the 5 V supply meet. The spot isn't fixed: anywhere the leads reach.",
+  fix:"Double-sided tape or 2 small wood screws. The servos share one bus, so each lead can go in any of its servo ports (IDs: 3 = table, 2 = tilt).",
+  touches:CAB.filter(c=>c.to==="Servo bus adapter"||c.from==="Servo bus adapter"||c.to.startsWith("Servo bus adapter")).map(c=>c.key)};
+for(const c of CAB)P[c.key]={sec:8,bought:1,cable:1,name:c.name,qty:1,size:c.from+" → "+c.to,meshes:[c.key],
+  goes:c.route,fix:c.plugs+" "+c.fix,touches:c.touches};
+const fileOf=k=>P[k].file||(P[k].bought?"":k+".stl");
+const TOPPERS=["topper_calibration_puck","topper_v_cradle","topper_pin_bed"];
+
+// explode offsets in mm at 100%, in each mesh's own frame (turntable parts: z only; arm parts: arm frame)
+const EX={x_base_board:[0,0,-60],
+ bottom_cam_post:[0,0,70],x_bottom_camera:[0,0,115],bb_cage:[0,0,30],x_balls:[0,0,55],rim_ring_gear:[0,0,90],x_aruco_tags:[0,0,105],
+ plate_shim:[0,0,125],x_plate_acrylic:[0,0,150],x_object:[0,0,230],topper_calibration_puck:[0,0,190],topper_v_cradle:[0,0,190],topper_pin_bed:[0,0,190],
+ table_servo_riser:[-70,0,0],table_servo_seat:[-70,0,40],x_table_servo:[-70,0,85],tower_lower:[0,110,0],tower_upper:[0,110,60],tilt_cradle:[0,60,0],x_tilt_servo:[0,30,0],
+ arm_inner:[0,-10,0],x_counterweight:[0,-10,0],counterweight_lid:[0,-50,0],arm_outer:[0,-40,0],x_d436:[50,-40,0],
+ backdrop_post_0:[-70,0,0],backdrop_post_1:[-70,0,0],backdrop_panel:[-70,0,90]};
+const PINION_EX=[-70,0,130];
+
+// ---------------------------------------------------------------- list + card
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const listEl=document.getElementById('list'),card=document.getElementById('card');
+listEl.innerHTML=SECS.map((s,i)=>`<h3>${esc(s)}</h3>`+Object.entries(P).filter(([,p])=>p.sec===i).map(([k,p])=>
+  `<button type="button" class="row${p.bought?' bought':''}" data-k="${k}" aria-pressed="false"><span class="f">${esc(p.bought?p.name:k)}</span><span class="q">${p.cable?'cable':p.bought?'buy':'×'+p.qty}</span></button>`).join('')).join('');
+listEl.addEventListener('click',e=>{const b=e.target.closest('.row');if(b)select(b.dataset.k,true)});
+function blankCard(){card.innerHTML=`<div class="kind">Pick a part</div><h3>Click anything in the model, or a name in the list</h3><p>The card here tells you which file it is, where it goes, what holds it on and how to print it. Use <b>Explode</b> to pull the assembly apart and see hidden parts like the BB cage and the camera post.</p><p>Press <b>Esc</b> to clear the selection.</p>`}
+function showCard(k){
+  const p=P[k];
+  const chips=p.touches.filter(t=>P[t]).map(t=>`<button type="button" class="chip" data-k="${t}">${esc(P[t].bought?P[t].name:t)}</button>`).join('');
+  card.innerHTML=`<div class="kind">${p.cable?'Cable':p.bought?'Bought or already owned':'Print file'}${p.when?`<span class="when">${esc(p.when)}</span>`:''}</div>
+   <h3>${esc(p.name)}</h3>${p.bought?'':`<span class="file">${esc(p.file||fileOf(k))}</span>`}
+   <div class="meta">${p.cable?esc(p.size):`Qty ${p.qty} · ${esc(p.size)}${p.bought?'':' mm'}`}</div>
+   <h4>${p.cable?'Route':'Where it goes'}</h4><p>${esc(p.goes)}</p><h4>${p.cable?'Plugs and how to fix it':p.bought?'How it mounts':'What holds it'}</h4><p>${esc(p.fix)}</p>
+   ${p.print?`<h4>Printing</h4><p>${esc(p.print)}</p>`:''}
+   <h4>Touches</h4><div class="chips">${chips}</div>
+   <div class="actions"><button type="button" class="btn" id="zoom">Zoom to it</button><button type="button" class="btn ghost" id="clear">Clear</button></div>`;
+  card.querySelectorAll('.chip').forEach(c=>c.onclick=()=>select(c.dataset.k,true));
+  document.getElementById('zoom').onclick=()=>frame(k);
+  document.getElementById('clear').onclick=()=>select(null);
+}
+blankCard();
+
+// ---------------------------------------------------------------- 3D
+const status=document.getElementById('status'),stage=document.getElementById('stage'),tip=document.getElementById('tip');
+let THREE,OrbitControls;
+try{THREE=await import('three');({OrbitControls}=await import('three/addons/controls/OrbitControls.js'))}
+catch(e){status.textContent='Could not load the 3D library: '+e.message;throw e}
+
+const PIVOT_Z=248.49,CENTER=120;
+const renderer=new THREE.WebGLRenderer({antialias:true});
+renderer.setPixelRatio(Math.min(devicePixelRatio,2));renderer.localClippingEnabled=true;
+stage.prepend(renderer.domElement);
+const scene=new THREE.Scene();
+const cam=new THREE.PerspectiveCamera(35,1,5,6000);cam.up.set(0,0,1);
+const HOME={pos:new THREE.Vector3(720,-780,560),tgt:new THREE.Vector3(20,40,170)};
+cam.position.copy(HOME.pos);
+const controls=new OrbitControls(cam,renderer.domElement);controls.target.copy(HOME.tgt);controls.enableDamping=true;controls.update();
+scene.add(new THREE.HemisphereLight(0xffffff,0x8890a0,1.6));
+const sun=new THREE.DirectionalLight(0xffffff,1.6);sun.position.set(300,-500,800);scene.add(sun);
+const fill=new THREE.DirectionalLight(0xffffff,.5);fill.position.set(-500,400,300);scene.add(fill);
+function isDark(){const t=document.documentElement.dataset.theme;return t==='dark'||(t!=='light'&&matchMedia('(prefers-color-scheme: dark)').matches)}
+function bg(){scene.background=new THREE.Color(isDark()?0x13161c:0xeef0f3)}
+bg();matchMedia('(prefers-color-scheme: dark)').addEventListener('change',bg);
+new MutationObserver(bg).observe(document.documentElement,{attributes:true,attributeFilter:['data-theme']});
+
+const M=(c,o={})=>new THREE.MeshStandardMaterial({color:c,roughness:.6,metalness:.05,...o});
+const MAT={print:[0xd7dade],print2:[0xc4c9cf],dark:[0x2b2e34,{roughness:.5}],move:[0x3446e0,{roughness:.45}],black:[0x26282c,{roughness:.9}],
+ glass:[0xbfe3f5,{transparent:true,opacity:.35,roughness:.1}],obj:[0xd9773a],tag:[0x111111],ball:[0xf3f3f3,{metalness:.2,roughness:.3}],wood:[0xc9a274,{roughness:.85}]};
+const cutPlane=new THREE.Plane(new THREE.Vector3(0,1,0),0);
+const groups={turn:new THREE.Group(),half:new THREE.Group(),pinion:new THREE.Group(),arm:new THREE.Group(),back:new THREE.Group(),obj:new THREE.Group()};
+groups.pinion.position.set(-CENTER,0,0);groups.arm.position.set(0,0,PIVOT_Z);groups.turn.add(groups.obj);
+for(const k of ['turn','half','pinion','arm','back'])scene.add(groups[k]);
+
+const FILES={cone_housing:['black'],rim_ring_gear:['move','turn'],pinion_20t:['move','pinion'],bb_cage:['print','half'],x_balls:['ball','half'],
+ table_servo_riser:['print'],table_servo_seat:['print2'],bottom_cam_post:['print'],tower_lower:['print'],tower_upper:['print2'],tilt_cradle:['print'],
+ arm_inner:['move','arm'],arm_outer:['move','arm'],x_d436:['dark','arm'],x_counterweight:['dark','arm'],counterweight_lid:['print','arm'],
+ backdrop_panel:['black','back'],backdrop_post_0:['print','back'],backdrop_post_1:['print','back'],
+ x_base_board:['wood'],
+ x_plate_acrylic:['glass','turn'],plate_shim:['print','turn'],x_object:['obj','obj'],x_aruco_tags:['tag','turn'],
+ topper_calibration_puck:['print','turn'],topper_v_cradle:['print','turn'],topper_pin_bed:['print','turn'],
+ x_table_servo:['dark'],x_tilt_servo:['dark'],x_bottom_camera:['dark']};
+const meshPart={};for(const [k,p] of Object.entries(P))for(const m of p.meshes)meshPart[m]=k;
+
+let PACK;
+try{PACK=await (await fetch('assembly.json')).json()}catch(e){status.textContent='Could not load the model data.';throw e}
+function decode(p){
+  const bin=atob(p.data),u=new Uint16Array(bin.length/2);
+  for(let i=0;i<u.length;i++)u[i]=bin.charCodeAt(2*i)|(bin.charCodeAt(2*i+1)<<8);
+  const f=new Float32Array(u.length);
+  for(let i=0;i<u.length;i++){const k=i%3;f[i]=p.lo[k]+u[i]*p.scale[k]}
+  const geo=new THREE.BufferGeometry();geo.setAttribute('position',new THREE.BufferAttribute(f,3));geo.computeVertexNormals();return geo;
+}
+const meshes={};let coneMesh;
+for(const [name,[m,g]] of Object.entries(FILES)){
+  if(!PACK[name])continue;
+  const [c,o]=MAT[m];const base=M(c,o||{});
+  const mesh=new THREE.Mesh(decode(PACK[name]),base);
+  mesh.name=name;mesh.userData={part:meshPart[name],base,hl:M(0xf2a516,{roughness:.45,emissive:0x7a4a00,emissiveIntensity:.35}),
+    ghost:M(0x9aa3b0,{transparent:true,opacity:.1,depthWrite:false,roughness:1})};
+  if(name==='cone_housing')coneMesh=mesh;
+  if(TOPPERS.includes(name))mesh.visible=false;
+  (g?groups[g]:scene).add(mesh);meshes[name]=mesh;
+}
+const all=Object.values(meshes);
+// cables: tubes along each route; the D436 lead's pivot loop is rebuilt as the arm tilts
+const V=a=>new THREE.Vector3(a[0],a[1],a[2]);
+const tube=(pts,r)=>new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts,false,'centripetal'),Math.max(24,pts.length*14),r,8,false);
+function addMesh(name,geo,color,parent,o={}){
+  const {cable,...mo}=o,base=M(color,{roughness:.55,...mo});
+  const mesh=new THREE.Mesh(geo,base);mesh.name=name;
+  mesh.userData={part:meshPart[name]||name,base,hl:M(0xf2a516,{roughness:.45,emissive:0x7a4a00,emissiveIntensity:.35}),
+    ghost:M(0x9aa3b0,{transparent:true,opacity:.1,depthWrite:false,roughness:1}),cable:!!cable};
+  parent.add(mesh);meshes[name]=mesh;all.push(mesh);return mesh;
+}
+meshPart.x_bus_adapter='x_bus_adapter';
+if(window.ADAPTER){const b=window.ADAPTER.box,g=new THREE.BoxGeometry(b[1]-b[0],b[3]-b[2],b[5]-b[4]);
+  g.translate((b[0]+b[1])/2,(b[2]+b[3])/2,(b[4]+b[5])/2);addMesh('x_bus_adapter',g,0x2b2e34,scene)}   // baked in: explode() resets positions
+const loops=[];
+for(const c of CAB){
+  meshPart[c.key]=c.key;
+  const col=new THREE.Color(c.color).getHex(),parts=[];
+  if(c.arm)parts.push(addMesh(c.key,tube(c.arm.map(V),c.r),col,groups.arm,{cable:true}));
+  const fx=addMesh(c.arm?c.key+'_fixed':c.key,tube(c.fixed.map(V),c.r),col,scene,{cable:true});parts.push(fx);
+  if(c.arm){
+    const lp=addMesh(c.key+'_loop',new THREE.BufferGeometry(),col,scene,{cable:true});parts.push(lp);
+    loops.push({c,mesh:lp,a:V(c.arm[c.arm.length-1]),b:V(c.fixed[0])});
+    P[c.key].meshes=[c.key,c.key+'_fixed',c.key+'_loop'];
+    for(const n of P[c.key].meshes)meshPart[n]=c.key;
+  }
+  for(const m of parts)m.userData.part=c.key;
+}
+let loopArm=null;
+function updLoops(){
+  if(loopArm===arm.value)return;loopArm=arm.value;
+  groups.arm.updateMatrixWorld(true);
+  for(const L of loops){
+    const a=groups.arm.localToWorld(L.a.clone()),b=L.b;
+    const mid=a.clone().lerp(b,.5);mid.z=Math.max(a.z,b.z)+22;
+    const q1=a.clone().lerp(mid,.5);q1.z+=6;
+    L.mesh.geometry.dispose();L.mesh.geometry=tube([a,q1,mid,b],L.c.r);
+  }
+}
+status.textContent='';
+
+// ---------------------------------------------------------------- state
+let sel=null;
+const fade=document.getElementById('fade'),iso=document.getElementById('iso'),cut=document.getElementById('cut'),
+  objChk=document.getElementById('obj'),topSel=document.getElementById('top'),cab=document.getElementById('cab');
+function paint(){
+  const picked=sel?new Set(P[sel].meshes):null;
+  for(const m of all){
+    const u=m.userData,on=picked&&picked.has(m.name);
+    m.material=on?u.hl:(picked&&fade.checked?u.ghost:u.base);
+    const clip=m===coneMesh&&cut.checked&&!(picked&&!on&&fade.checked);
+    if(m===coneMesh)for(const mt of [u.base,u.hl]){mt.clippingPlanes=clip?[cutPlane]:[];mt.side=clip?THREE.DoubleSide:THREE.FrontSide;mt.needsUpdate=true}
+    let vis=true;
+    if(TOPPERS.includes(m.name))vis=topSel.value===m.name;
+    if(picked&&iso.checked&&!on)vis=false;
+    if(m.userData.cable&&(!cab.checked||+document.getElementById('ex').value>0))vis=false;
+    m.visible=vis;
+  }
+  groups.obj.visible=objChk.checked&&!topSel.value;
+  listEl.querySelectorAll('.row').forEach(r=>r.setAttribute('aria-pressed',String(r.dataset.k===sel)));
+}
+function select(k,fromList){
+  sel=k&&P[k]?k:null;
+  if(sel&&TOPPERS.includes(sel)&&topSel.value!==sel)topSel.value=sel;
+  if(sel==='x_object'&&!objChk.checked){objChk.checked=true}
+  if(sel==='x_object'&&topSel.value)topSel.value='';
+  paint();
+  if(sel){showCard(sel);if(fromList)frame(sel);const r=listEl.querySelector(`[data-k="${sel}"]`);if(r&&!fromList)r.scrollIntoView({block:'nearest'})}
+  else blankCard();
+}
+[fade,iso,cut,objChk,topSel,cab].forEach(el=>el.onchange=()=>{
+  if(el===topSel&&TOPPERS.includes(sel)&&topSel.value!==sel)select(topSel.value||null);else paint()});
+addEventListener('keydown',e=>{if(e.key==='Escape')select(null)});
+
+// camera framing
+let fly=null;
+function frame(k){
+  const box=new THREE.Box3();
+  for(const n of P[k].meshes){const m=meshes[n];if(m){m.updateWorldMatrix(true,false);box.expandByObject(m)}}
+  if(box.isEmpty())return;
+  const c=box.getCenter(new THREE.Vector3()),r=Math.max(box.getSize(new THREE.Vector3()).length()/2,30);
+  const dir=cam.position.clone().sub(controls.target).normalize();
+  const dist=r/Math.sin(THREE.MathUtils.degToRad(cam.fov/2))*1.15;
+  fly={t:0,p0:cam.position.clone(),t0:controls.target.clone(),p1:c.clone().add(dir.multiplyScalar(dist)),t1:c};
+}
+document.getElementById('reset').onclick=()=>{fly={t:0,p0:cam.position.clone(),t0:controls.target.clone(),p1:HOME.pos.clone(),t1:HOME.tgt.clone()}};
+
+// explode
+const ex=document.getElementById('ex'),exv=document.getElementById('exv');
+function explode(){
+  const f=ex.value/100;exv.textContent=ex.value+'%';
+  for(const [n,m] of Object.entries(meshes)){const v=EX[n]||[0,0,0];m.position.set(v[0]*f,v[1]*f,v[2]*f)}
+  groups.pinion.position.set(-CENTER+PINION_EX[0]*f,PINION_EX[1]*f,PINION_EX[2]*f);
+}
+ex.oninput=()=>{explode();paint()};
+
+// picking + hover
+const ray=new THREE.Raycaster(),ptr=new THREE.Vector2();
+function pick(e){
+  const r=renderer.domElement.getBoundingClientRect();
+  ptr.set((e.clientX-r.left)/r.width*2-1,-(e.clientY-r.top)/r.height*2+1);ray.setFromCamera(ptr,cam);
+  const vis=all.filter(m=>{let o=m;while(o){if(!o.visible)return false;o=o.parent}return true});
+  return ray.intersectObjects(vis,false).find(h=>!(h.object===coneMesh&&coneMesh.material.clippingPlanes?.length&&h.point.y<0));
+}
+let down=null,hoverQ=null;
+renderer.domElement.addEventListener('pointerdown',e=>down=[e.clientX,e.clientY]);
+renderer.domElement.addEventListener('pointerup',e=>{
+  if(!down||Math.hypot(e.clientX-down[0],e.clientY-down[1])>4)return;down=null;
+  const h=pick(e);select(h?h.object.userData.part:null,false);
+});
+renderer.domElement.addEventListener('pointermove',e=>{if(e.pointerType==='mouse'&&!e.buttons)hoverQ=e;else tip.style.display='none'});
+renderer.domElement.addEventListener('pointerleave',()=>{hoverQ=null;tip.style.display='none'});
+function hover(){
+  if(!hoverQ)return;const e=hoverQ;hoverQ=null;
+  const h=pick(e);if(!h){tip.style.display='none';renderer.domElement.style.cursor='grab';return}
+  const p=P[h.object.userData.part];
+  tip.textContent=p.cable?p.name:p.bought?p.name+' (buy)':h.object.userData.part;
+  const r=stage.getBoundingClientRect();
+  tip.style.left=Math.min(e.clientX-r.left+14,r.width-tip.offsetWidth-6)+'px';tip.style.top=(e.clientY-r.top+14)+'px';tip.style.display='block';
+  renderer.domElement.style.cursor='pointer';
+}
+
+// animation
+const play=document.getElementById('play'),arm=document.getElementById('arm'),armv=document.getElementById('armv');
+let playing=false;
+play.onclick=()=>{playing=!playing;play.textContent=playing?'Pause':'Play'};
+arm.oninput=()=>{armv.textContent=arm.value+'°'};
+function size(){const w=stage.clientWidth,h=stage.clientHeight;renderer.setSize(w,h,false);cam.aspect=w/h;cam.updateProjectionMatrix()}
+new ResizeObserver(size).observe(stage);size();
+let t=0,last=performance.now();
+renderer.setAnimationLoop(now=>{
+  const dt=Math.min(.05,(now-last)/1000);last=now;
+  if(playing){t+=dt;arm.value=Math.round(40+40*Math.sin(t*.45));armv.textContent=arm.value+'°'}
+  const a=t*.5;groups.turn.rotation.z=a;groups.half.rotation.z=a/2;groups.pinion.rotation.z=-a*7;
+  groups.arm.rotation.y=-(+arm.value)*Math.PI/180;
+  updLoops();
+  if(fly){fly.t=Math.min(1,fly.t+dt/.5);const s=fly.t*fly.t*(3-2*fly.t);
+    cam.position.lerpVectors(fly.p0,fly.p1,s);controls.target.lerpVectors(fly.t0,fly.t1,s);if(fly.t>=1)fly=null}
+  hover();controls.update();renderer.render(scene,cam);
+});
+addEventListener('pickpart',e=>{select(e.detail,true);document.querySelector('.sheet').scrollIntoView({behavior:'smooth',block:'start'})});
+}
+</script>
+
+<script type="module">
+// ---------------------------------------------------------------- drilling guide (data: drill.json)
+{
+const plan=document.getElementById('plan'),table=document.getElementById('holes'),checks=document.getElementById('checks'),ctr=document.getElementById('ctr');
+let D;
+try{D=await (await fetch('drill.json')).json()}catch(e){plan.innerHTML='<p style="padding:14px">Could not load the drilling plan.</p>';throw e}
+const b=D.board;
+const PART={cone_housing:{name:'Cone housing',key:'cone_housing',c:'var(--c-cone)'},
+  table_servo_riser:{name:'Table servo riser',key:'table_servo_riser',c:'var(--c-riser)'},
+  tower_lower:{name:'Tower (lower)',key:'tower_lower',c:'var(--c-tower)'},
+  backdrop_post_0:{name:'Backdrop post, back',key:'backdrop_post',c:'var(--c-post)'},
+  backdrop_post_1:{name:'Backdrop post, front',key:'backdrop_post',c:'var(--c-post)'}};
+let unit='mm';
+const inch=mm=>{const n=Math.round(Math.abs(mm)/25.4*32),w=Math.floor(n/32),f=n%32;const g=(a,c)=>c?g(c,a%c):a;const k=g(f,32);
+  return (w?String(w):'')+(f?(w?' ':'')+`${f/k}/${32/k}`:(w?'':'0'))+'″'};
+const fmt=v=>unit==='mm'?Math.abs(v).toFixed(1)+' mm':inch(v);
+const both=v=>`${Math.abs(v).toFixed(1)} mm · ${inch(v)}`;
+
+// ---- drawing (1 SVG unit = 1 mm; world frame: turntable centre at 0,0, tower toward +y, camera toward +x)
+const ML=60,MR=34,MT=36,MB=62,W=b.w+ML+MR,H=b.d+MT+MB;
+const X=x=>x-b.x0+ML,Y=y=>(b.y0+b.d)-y+MT;
+const pol=(r,a)=>[r*Math.cos(a*Math.PI/180),r*Math.sin(a*Math.PI/180)];
+const groups={};for(const h of D.holes)(groups[h.part]??=[]).push(h);
+const centre=hs=>[hs.reduce((s,h)=>s+h.x,0)/hs.length,hs.reduce((s,h)=>s+h.y,0)/hs.length];
+let s=`<svg viewBox="0 0 ${W.toFixed(1)} ${H.toFixed(1)}" role="img" aria-label="Base board drilling plan, top view">
+<defs><marker id="ar" viewBox="0 0 10 10" refX="10" refY="5" markerWidth="5" markerHeight="5" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" style="fill:var(--ink)"/></marker>
+<clipPath id="bd"><rect x="${X(b.x0)}" y="${Y(b.y0+b.d)}" width="${b.w}" height="${b.d}"/></clipPath></defs>
+<rect class="wood" x="${X(b.x0)}" y="${Y(b.y0+b.d)}" width="${b.w}" height="${b.d}"/>
+<g clip-path="url(#bd)">
+<line class="cl" x1="${X(b.x0)}" y1="${Y(0)}" x2="${X(b.x0+b.w)}" y2="${Y(0)}"/><line class="cl" x1="${X(0)}" y1="${Y(b.y0)}" x2="${X(0)}" y2="${Y(b.y0+b.d)}"/>
+<rect class="ol f" x="${X(-64)}" y="${Y(143)}" width="${b.x0+b.w+64}" height="20"/>
+<text class="note" x="${X(b.x0+b.w)-6}" y="${Y(133)+3}" text-anchor="end">swing arm (overhead) · camera reaches past this edge</text>
+</g>`;
+// backdrop arc (overhead) and the parts' footprints
+const arc=r=>Array.from({length:41},(_,i)=>pol(r,140+2*i)).map(([x,y])=>`${X(x).toFixed(1)},${Y(y).toFixed(1)}`).join(' ');
+s+=`<polyline class="ol f" points="${arc(160)}"/>`;
+s+=`<circle class="ol d" cx="${X(0)}" cy="${Y(0)}" r="106.5"/><circle class="ol" cx="${X(0)}" cy="${Y(0)}" r="46"/>
+<text class="note" x="${X(0)}" y="${Y(-106.5)-5}" text-anchor="middle">rim and plate above (Ø213)</text>
+<text x="${X(0)}" y="${Y(-46)+11}" text-anchor="middle" style="font-size:8px;font-weight:600;fill:var(--c-cone)">cone foot Ø92</text>
+<path d="M${X(0)-6} ${Y(0)}h12M${X(0)} ${Y(0)-6}v12" style="stroke:var(--ink);stroke-width:1.2"/>
+<text x="${X(0)+5}" y="${Y(0)-5}" style="font-size:8px;font-weight:600">turntable centre</text>
+<circle class="ol d" cx="${X(-120)}" cy="${Y(0)}" r="15"/>`;
+const rc=centre(groups.table_servo_riser);
+s+=`<rect class="ol" x="${X(rc[0]-30)}" y="${Y(rc[1]+37)}" width="60" height="74"/>`;
+for(const h of groups.table_servo_riser)s+=`<rect class="ol" x="${X(h.x-5.7)}" y="${Y(h.y+1.7)}" width="11.4" height="3.4" rx="1.7"/>`;
+s+=`<text x="${X(rc[0])}" y="${Y(rc[1]-22)}" text-anchor="middle" style="font-size:8px;font-weight:600;fill:var(--c-riser)">servo riser</text>`;
+const tc=centre(groups.tower_lower);
+s+=`<rect class="ol" x="${X(tc[0]-45)}" y="${Y(tc[1]+35)}" width="90" height="70"/><rect class="ol d" x="${X(-28)}" y="${Y(216)}" width="56" height="30"/>
+<text x="${X(tc[0])}" y="${Y(tc[1])+3}" text-anchor="middle" style="font-size:8px;font-weight:600;fill:var(--c-tower)">tower</text>`;
+for(const k of ['backdrop_post_0','backdrop_post_1']){
+  const [cx,cy]=centre(groups[k]),a=Math.atan2(cy,cx)*180/Math.PI;
+  s+=`<rect class="ol" x="${X(cx)-22}" y="${Y(cy)-12}" width="44" height="24" transform="rotate(${(-a).toFixed(1)} ${X(cx)} ${Y(cy)})"/>
+  <text x="${X(cx)+30}" y="${Y(cy)+(cy>0?-16:22)}" text-anchor="middle" style="font-size:8px;font-weight:600;fill:var(--c-post)">${PART[k].name.toLowerCase()}</text>`;
+}
+// dimensions
+const yb=Y(b.y0),xl=X(b.x0);
+const hdim=(x1,x2,y,t)=>`<path class="dim" d="M${x1} ${y}H${x2}" marker-start="url(#ar)" marker-end="url(#ar)"/><path class="dim" d="M${x1} ${yb+2}V${y+3}M${x2} ${yb+2}V${y+3}" style="stroke-width:.35"/><text x="${(x1+x2)/2}" y="${y-3}" text-anchor="middle" style="font-size:8.5px">${t}</text>`;
+const vdim=(y1,y2,x,t)=>`<path class="dim" d="M${x} ${y1}V${y2}" marker-start="url(#ar)" marker-end="url(#ar)"/><path class="dim" d="M${xl-2} ${y1}H${x-3}M${xl-2} ${y2}H${x-3}" style="stroke-width:.35"/><text x="${x-4}" y="${(y1+y2)/2}" text-anchor="middle" transform="rotate(-90 ${x-4} ${(y1+y2)/2})" style="font-size:8.5px">${t}</text>`;
+s+=hdim(xl,X(0),yb+16,`centre ${both(-b.x0)}`)+hdim(xl,X(b.x0+b.w),yb+38,`board ${both(b.w)}`);
+s+=vdim(yb,Y(0),xl-16,`centre ${both(-b.y0)}`)+vdim(yb,Y(b.y0+b.d),xl-38,`board ${both(b.d)}`);
+s+=`<text x="${X(b.x0+b.w/2)}" y="${yb+56}" text-anchor="middle" style="font-size:10px;font-weight:600;letter-spacing:.08em">FRONT EDGE · STAND HERE</text>
+<text x="${X(b.x0+b.w/2)}" y="${Y(b.y0+b.d)-10}" text-anchor="middle" style="font-size:10px;font-weight:600;letter-spacing:.08em">BACK EDGE · TOWER SIDE</text>
+<text x="${X(b.x0+b.w)+14}" y="${Y(b.y0+b.d/2)}" text-anchor="middle" transform="rotate(90 ${X(b.x0+b.w)+14} ${Y(b.y0+b.d/2)})" style="font-size:10px;font-weight:600;letter-spacing:.08em">CAMERA SIDE</text>`;
+// holes, numbered badges pushed outward from each part's centre
+for(const [k,hs] of Object.entries(groups)){
+  const [cx,cy]=centre(hs),c=PART[k].c;
+  for(const h of hs){
+    let dx=h.x-cx,dy=h.y-cy;const L=Math.hypot(dx,dy)||1;dx/=L;dy/=L;
+    const bx=X(h.x+dx*12),by=Y(h.y+dy*12);
+    s+=`<g class="h" data-n="${h.n}" tabindex="0"><title>Hole ${h.n}: ${PART[k].name}</title>
+      <line x1="${X(h.x+dx*3.2)}" y1="${Y(h.y+dy*3.2)}" x2="${bx}" y2="${by}" style="stroke:${c};stroke-width:.8"/>
+      <circle class="ring" cx="${X(h.x)}" cy="${Y(h.y)}" r="3.2" style="stroke:${c}"/><circle cx="${X(h.x)}" cy="${Y(h.y)}" r=".9" style="fill:${c}"/>
+      <circle class="badge" cx="${bx}" cy="${by}" r="5.6" style="fill:${c}"/><text x="${bx}" y="${by}">${h.n}</text></g>`;
+  }
+}
+plan.innerHTML=s+'</svg>';
+
+// ---- table + checks (unit-aware)
+const ax=v=>v>0?'→ '+fmt(v):v<0?'← '+fmt(v):'on the line';
+const ay=v=>v>0?'↑ '+fmt(v):v<0?'↓ '+fmt(v):'on the line';
+function render(){
+  table.innerHTML=`<thead><tr><th>#</th><th>Part</th><th>From left edge</th><th>From front edge</th><th>From centre: across</th><th>From centre: front/back</th><th>Part foot</th></tr></thead><tbody>`+
+    D.holes.map(h=>`<tr data-n="${h.n}"><td class="num"><span class="sw" style="background:${PART[h.part].c}"></span>${h.n}</td>
+      <td><button type="button" class="pk" data-k="${PART[h.part].key}">${PART[h.part].name}</button></td>
+      <td>${fmt(h.right)}</td><td>${fmt(h.up)}</td><td>${ax(h.x)}</td><td>${ay(h.y)}</td><td>${h.foot} mm</td></tr>`).join('')+'</tbody>';
+  const g=groups,d=(a,c)=>Math.hypot(a.x-c.x,a.y-c.y);
+  const rx=Math.abs(g.table_servo_riser[0].x-g.table_servo_riser[2].x),ry=Math.abs(g.table_servo_riser[0].y-g.table_servo_riser[1].y);
+  const tx=Math.abs(g.tower_lower[0].x-g.tower_lower[2].x),ty=Math.abs(g.tower_lower[0].y-g.tower_lower[1].y);
+  checks.innerHTML=`<b>Spacing checks.</b> Cone: every pair of holes ${fmt(d(g.cone_housing[0],g.cone_housing[1]))} apart. `+
+    `Riser: a ${fmt(rx)} × ${fmt(ry)} rectangle. Tower: a ${fmt(tx)} × ${fmt(ty)} rectangle. `+
+    `Each backdrop post: 2 holes ${fmt(d(g.backdrop_post_0[0],g.backdrop_post_0[1]))} apart, on a line pointing at the turntable centre.`;
+  ctr.textContent=`(${fmt(D.centre.right)} in from the left edge, ${fmt(D.centre.up)} in from the front edge)`;
+}
+render();
+document.querySelectorAll('.seg button').forEach(bt=>bt.onclick=()=>{unit=bt.dataset.u;
+  document.querySelectorAll('.seg button').forEach(o=>o.setAttribute('aria-pressed',String(o===bt)));render()});
+// link holes <-> rows, part names -> model
+const mark=n=>{plan.querySelectorAll('.h').forEach(g=>g.classList.toggle('on',g.dataset.n===n));table.querySelectorAll('tbody tr').forEach(r=>r.classList.toggle('on',r.dataset.n===n))};
+plan.addEventListener('pointerover',e=>{const g=e.target.closest('.h');mark(g?g.dataset.n:null)});
+plan.addEventListener('focusin',e=>{const g=e.target.closest('.h');if(g)mark(g.dataset.n)});
+plan.addEventListener('pointerleave',()=>mark(null));
+table.addEventListener('pointerover',e=>{const r=e.target.closest('tbody tr');mark(r?r.dataset.n:null)});
+table.addEventListener('pointerleave',()=>mark(null));
+table.addEventListener('click',e=>{const p=e.target.closest('.pk');if(p)dispatchEvent(new CustomEvent('pickpart',{detail:p.dataset.k}))});
+}
+</script>
+<script>
+{
+// ---------------------------------------------------------------- cable table (data: window.CABLES)
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const len=pts=>pts.reduce((s,p,i)=>i?s+Math.hypot(p[0]-pts[i-1][0],p[1]-pts[i-1][1],p[2]-pts[i-1][2]):0,0);
+const T=document.getElementById('cables'),C=window.CABLES||[];
+T.innerHTML='<thead><tr><th>Cable</th><th>From</th><th>To</th><th>On the scanner</th><th>Plugs</th></tr></thead><tbody>'+C.map(c=>{
+  const mm=len(c.fixed)+(c.arm?len(c.arm)+90:0),cm=Math.round(mm/10/5)*5||5;
+  return `<tr><td><span class="wsw" style="background:${esc(c.color)}"></span><button type="button" class="pk" data-k="${esc(c.key)}">${esc(c.name)}</button></td>
+  <td class="wrap">${esc(c.from)}</td><td class="wrap">${esc(c.to)}</td><td>about ${cm} cm${c.offboard?' + to laptop':''}</td><td class="wrap">${esc(c.plugs)}</td></tr>`}).join('')+'</tbody>';
+T.addEventListener('click',e=>{const b=e.target.closest('.pk');if(b)dispatchEvent(new CustomEvent('pickpart',{detail:b.dataset.k}))});
+}
+</script>
+</body>
+</html>

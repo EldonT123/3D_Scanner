@@ -1,0 +1,152 @@
+{
+ "board": {
+  "w": 427.0,
+  "d": 388.1,
+  "t": 20.0,
+  "x0": -185.0,
+  "y0": -126.57
+ },
+ "centre": {
+  "right": 185.0,
+  "up": 126.6
+ },
+ "pilot": 2.0,
+ "pilot_depth": 13.0,
+ "holes": [
+  {
+   "n": 1,
+   "part": "cone_housing",
+   "x": 18.0,
+   "y": 31.2,
+   "right": 203.0,
+   "up": 157.7,
+   "foot": 4.0
+  },
+  {
+   "n": 2,
+   "part": "cone_housing",
+   "x": -36.0,
+   "y": 0.0,
+   "right": 149.0,
+   "up": 126.6,
+   "foot": 4.0
+  },
+  {
+   "n": 3,
+   "part": "cone_housing",
+   "x": 18.0,
+   "y": -31.2,
+   "right": 203.0,
+   "up": 95.4,
+   "foot": 4.0
+  },
+  {
+   "n": 4,
+   "part": "table_servo_riser",
+   "x": -140.0,
+   "y": -43.5,
+   "right": 45.0,
+   "up": 83.1,
+   "foot": 5.0
+  },
+  {
+   "n": 5,
+   "part": "table_servo_riser",
+   "x": -140.0,
+   "y": 18.5,
+   "right": 45.0,
+   "up": 145.1,
+   "foot": 5.0
+  },
+  {
+   "n": 6,
+   "part": "table_servo_riser",
+   "x": -100.0,
+   "y": -43.5,
+   "right": 85.0,
+   "up": 83.1,
+   "foot": 5.0
+  },
+  {
+   "n": 7,
+   "part": "table_servo_riser",
+   "x": -100.0,
+   "y": 18.5,
+   "right": 85.0,
+   "up": 145.1,
+   "foot": 5.0
+  },
+  {
+   "n": 8,
+   "part": "tower_lower",
+   "x": -35.0,
+   "y": 176.0,
+   "right": 150.0,
+   "up": 302.6,
+   "foot": 6.0
+  },
+  {
+   "n": 9,
+   "part": "tower_lower",
+   "x": -35.0,
+   "y": 226.0,
+   "right": 150.0,
+   "up": 352.6,
+   "foot": 6.0
+  },
+  {
+   "n": 10,
+   "part": "tower_lower",
+   "x": 35.0,
+   "y": 176.0,
+   "right": 220.0,
+   "up": 302.6,
+   "foot": 6.0
+  },
+  {
+   "n": 11,
+   "part": "tower_lower",
+   "x": 35.0,
+   "y": 226.0,
+   "right": 220.0,
+   "up": 352.6,
+   "foot": 6.0
+  },
+  {
+   "n": 12,
+   "part": "backdrop_post_0",
+   "x": -137.7,
+   "y": 79.5,
+   "right": 47.3,
+   "up": 206.1,
+   "foot": 5.0
+  },
+  {
+   "n": 13,
+   "part": "backdrop_post_0",
+   "x": -156.8,
+   "y": 90.5,
+   "right": 28.2,
+   "up": 217.1,
+   "foot": 5.0
+  },
+  {
+   "n": 14,
+   "part": "backdrop_post_1",
+   "x": -137.7,
+   "y": -79.5,
+   "right": 47.3,
+   "up": 47.1,
+   "foot": 5.0
+  },
+  {
+   "n": 15,
+   "part": "backdrop_post_1",
+   "x": -156.8,
+   "y": -90.5,
+   "right": 28.2,
+   "up": 36.1,
+   "foot": 5.0
+  }
+ ]
+}
